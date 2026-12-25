@@ -1,0 +1,15 @@
+import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
+import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import {z} from 'zod';import {randomUUID} from 'node:crypto';import {Request,Response} from 'express';
+import * as commerce from './commerce.js';
+function buildServer(userId:string){const server=new McpServer({name:'twiggy-genie',version:'1.0.0'});
+ server.tool('search_restaurants','Find restaurants using city, cuisine, rating, price and ETA filters.',{city:z.string().optional(),cuisine:z.string().optional(),veg:z.boolean().optional(),maxPrice:z.number().positive().optional(),minRating:z.number().min(0).max(5).optional(),maxEta:z.number().positive().optional()},async args=>({content:[{type:'text',text:JSON.stringify(commerce.searchRestaurants(userId,args))}]}));
+ server.tool('get_menu','Get a restaurant menu. Each dish includes an eligibility flag based on the authenticated user profile.',{restaurant_id:z.string()},async a=>({content:[{type:'text',text:JSON.stringify(commerce.getMenu(userId,a.restaurant_id))}]}));
+ server.tool('add_to_cart','Add a dish only if it satisfies the user diet/allergen profile and restaurant is open.',{dish_id:z.string(),quantity:z.number().int().min(1).max(20)},async a=>({content:[{type:'text',text:JSON.stringify(commerce.addToCart(userId,a.dish_id,a.quantity))}]}));
+ server.tool('view_cart','View the authenticated user cart and total.',{},async()=>({content:[{type:'text',text:JSON.stringify(commerce.viewCart(userId))}]}));
+ server.tool('preview_order','Preview the cart and mint a short-lived, single-use confirmation id. Must be shown to user before placing an order.',{},async()=>({content:[{type:'text',text:JSON.stringify(commerce.previewOrder(userId))}]}));
+ server.tool('place_order','Place an order only with the unexpired confirmation id returned by preview_order.',{confirmation_id:z.string()},async a=>({content:[{type:'text',text:JSON.stringify(commerce.placeOrder(userId,a.confirmation_id))}]}));
+ server.tool('track_order','Track an order belonging to the authenticated user.',{order_id:z.string()},async a=>({content:[{type:'text',text:JSON.stringify(commerce.trackOrder(userId,a.order_id))}]}));
+ server.tool('cancel_order','Cancel an order belonging to the authenticated user when still cancellable.',{order_id:z.string()},async a=>({content:[{type:'text',text:JSON.stringify(commerce.cancelOrder(userId,a.order_id))}]}));
+ return server;}
+export async function handleMcp(req:Request,res:Response){try{const auth=req.header('authorization')||'';const token=auth.replace(/^Bearer\s+/i,'');const user=commerce.userFromToken(token);const server=buildServer(user.id);const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});res.on('close',()=>{void transport.close();void server.close();});await server.connect(transport);await transport.handleRequest(req,res,req.body);}catch(e:any){if(!res.headersSent)res.status(e.status||500).json({error:e.message||'MCP request failed'});}}

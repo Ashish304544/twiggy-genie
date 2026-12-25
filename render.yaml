@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm run seed && npm start
+    healthCheckPath: /health
+    disk:
+      name: twiggy-genie-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: PORT
+        value: 8000
+      - key: DATABASE_FILE
+        value: /var/data/twiggy.json
+      - key: PUBLIC_BASE_URL
+        fromService:
+          type: web
+          name: twiggy-genie-api
+          property: host
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4.1-mini
+      - key: CONFIRMATION_TTL_SECONDS
+        value: 300

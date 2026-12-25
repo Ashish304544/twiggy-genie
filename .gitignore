@@ -1,0 +1,8 @@
+node_modules/
+web/node_modules/
+web/.next/
+dist/
+.env*
+!.env.example
+web/.env.local
+data/twiggy.json

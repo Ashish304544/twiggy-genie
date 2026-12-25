@@ -1,0 +1,1 @@
+import React from 'react';export const metadata={title:'Twiggy Genie',description:'AI food ordering assistant'};export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body style={{margin:0,fontFamily:'Inter,Arial,sans-serif',background:'#f6f7f8',color:'#18211d'}}>{children}</body></html>}
